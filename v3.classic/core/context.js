@@ -57,11 +57,14 @@ const once = () => {
     parentId: 'notifications.ctx',
     checked: false
   }, () => {
-    if (chrome.runtime.lastError) {
-      chrome.contextMenus.update('silent.ctx', {
-        checked: true
-      }, () => chrome.runtime.lastError);
-    }
+    // display the actual state whether the item was just created (fresh install,
+    // extension update, browsers that clear menus on restart) or the create call
+    // failed because the menu persisted from the previous session
+    chrome.storage.session.get({
+      silent: false
+    }, prefs => chrome.contextMenus.update('silent.ctx', {
+      checked: prefs.silent !== true
+    }, () => chrome.runtime.lastError));
   });
   chrome.contextMenus.create({
     title: chrome.i18n.getMessage('label_16'),
