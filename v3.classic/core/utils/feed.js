@@ -4,6 +4,27 @@ if (typeof importScripts !== 'undefined') {
   self.importScripts('/core/utils/sax.js');
 }
 
+// derive the label from the requested feed URL when the tagline is localized
+const labelFromURL = href => {
+  try {
+    const {hostname, pathname} = new URL(href);
+    if (hostname !== 'mail.google.com') {
+      return '';
+    }
+    const match = pathname.match(/\/feed\/atom\/(.+?)\/?$/);
+    if (match && match[1]) {
+      const label = decodeURIComponent(match[1]);
+      if (label && label.toLowerCase() !== 'inbox') {
+        return label;
+      }
+    }
+  }
+  catch (e) {
+    // ignore malformed URLs or percent-encoding
+  }
+  return '';
+};
+
 const convert = code => {
   return new Promise((resolve, reject) => {
     let tree;
@@ -114,6 +135,7 @@ class Feed {
       }
       //
       const tree = await convert(content);
+      const requestedLabel = labelFromURL(this.href);
 
       const xml = {
         get fullcount() {
@@ -159,12 +181,12 @@ class Feed {
           for (const node of tree.children) {
             if (node.name === 'TAGLINE') {
               const match = node.text.match(/'(.*)' label/);
-              if (match && match.length == 2) {
+              if (match && match.length == 2 && match[1]) {
                 return match[1];
               }
             }
           }
-          return '';
+          return requestedLabel;
         },
         get link() {
           let temp = this.rootLink;
