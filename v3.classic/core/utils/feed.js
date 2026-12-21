@@ -248,18 +248,17 @@ class Feed {
           [key]: [],
           'threatAsNew': 10 // minutes
         }, prefs => {
+          const entries = xml.entries;
+          const knownIDs = new Set(prefs[key]);
+          const ids = [...new Set(entries.map(({id}) => id))];
           const newIDs = [];
-          const oldIDs = [];
           const now = Date.now();
-          for (const {id, modified} of xml.entries) {
+          for (const {id, modified} of entries) {
             const age = (now - (new Date(modified)).getTime());
             if (age > 1000 * 60 * prefs.threatAsNew) {
-              oldIDs.push(id);
+              continue;
             }
-            else if (prefs[key].includes(id)) {
-              oldIDs.push(id);
-            }
-            else {
+            if (!knownIDs.has(id)) {
               newIDs.push(id);
             }
           }
@@ -269,14 +268,11 @@ class Feed {
             notAuthorized: xml.authorized === false,
             xml,
             newIDs,
-            // we postpone the save of new ids to make sure the request is not being aborted
+            // we postpone the save of known ids to make sure the request is not being aborted
             commit() {
-              if (newIDs.length) {
+              if (ids.length !== knownIDs.size || ids.some(id => !knownIDs.has(id))) {
                 chrome.storage.local.set({
-                  [key]: [
-                    ...oldIDs,
-                    ...newIDs
-                  ]
+                  [key]: ids
                 });
               }
             }
