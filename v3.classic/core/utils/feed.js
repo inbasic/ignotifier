@@ -240,7 +240,9 @@ class Feed {
           });
         }
       };
-      const key = 'ids.account.' + xml.title;
+      // the Inbox and the label feeds of an account need their own list of
+      // known ids; otherwise each feed overwrites the ids of the other one
+      const key = 'ids.account.' + xml.title + (xml.label ? '/' + xml.label : '');
       return new Promise(resolve => {
         chrome.storage.local.get({
           [key]: [],
