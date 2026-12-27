@@ -64,6 +64,16 @@ const onClicked = link => {
 
 // user interactions
 chrome.action.onClicked.addListener(() => onClicked());
+chrome.commands.onCommand.addListener(command => {
+  if (command === 'refresh') {
+    repeater.reset('user.request');
+  }
+  else if (command === 'compose') {
+    chrome.storage.local.get({
+      compose: 'https://mail.google.com/mail/?ui=2&view=cm'
+    }, prefs => self.openLink(prefs.compose));
+  }
+});
 
 // messaging
 chrome.runtime.onMessage.addListener((request, sender, response) => {
