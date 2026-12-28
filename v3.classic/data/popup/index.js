@@ -72,6 +72,13 @@ const qs = function(q, m) {
   return qs.cache[q];
 };
 
+const setReadLabel = name => {
+  const label = locale.get(name);
+  const read = qs('read');
+  read.title = label;
+  read.querySelector('span').textContent = label;
+};
+
 // To prevent a race condition between the body iframe of index.html and this script, 
 // check whether the frame is ready first and only subscribe while it is still pending.
 const whenFrameReady = callback => {
@@ -373,7 +380,7 @@ const action = (cmd, links = selected.entry.link, callback = () => {}) => {
   }, () => {
     callback();
     if (cmd === 'rd') {
-      qs('read').textContent = locale.get('popup_read');
+      setReadLabel('popup_read');
       qs('read').removeAttribute('disabled');
     }
     else {
@@ -422,7 +429,7 @@ new Listen('spam', 'click', () => {
   action('sp');
 });
 new Listen('read', 'click', () => {
-  qs('read').textContent = locale.get('popup_wait');
+  setReadLabel('popup_wait');
   qs('read').setAttribute('disabled', true);
   action('rd');
 });
