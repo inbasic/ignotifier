@@ -32,7 +32,11 @@ const onClicked = link => {
     if (prefs.smartOpen) {
       try {
         // accounts unchecked under "Included Accounts" are not opened from the toolbar
-        const objs = (await checkEmails.getCached()).filter(o => o.meta?.ignored !== true);
+        // also drop entries already resolved but not yet reported by the feed
+        const objs = Resolved.apply(
+          await checkEmails.getCached(),
+          await Resolved.read()
+        ).filter(o => o.meta?.ignored !== true);
         if (objs && objs.length) {
           // Selected account
           const unreadEntries = [].concat([], ...objs.map(obj => obj.xml.entries));
