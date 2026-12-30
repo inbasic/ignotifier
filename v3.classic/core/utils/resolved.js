@@ -22,6 +22,15 @@ Resolved.time = value => {
     return NaN;
   }
 };
+// Newest first; an entry without a readable clock sorts as the oldest so a
+// missing MODIFIED node never feeds NaN into the comparator.
+Resolved.newestFirst = (a, b) => {
+  const ta = Resolved.time(a.modified);
+  const tb = Resolved.time(b.modified);
+  const va = Number.isNaN(ta) ? -Infinity : ta;
+  const vb = Number.isNaN(tb) ? -Infinity : tb;
+  return vb - va;
+};
 Resolved.write = list => {
   list = list.slice(-Resolved.LIMIT);
 

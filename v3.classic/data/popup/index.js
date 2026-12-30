@@ -657,11 +657,7 @@ whenFrameReady(() => chrome.storage.session.get({
       .reduce((p, c) => p.concat(c), []);
     // selecting the correct account
     if (unreadEntries.length) {
-      const newestEntry = unreadEntries.sort((p, c) => {
-        const d1 = new Date(p.modified);
-        const d2 = new Date(c.modified);
-        return d2 - d1;
-      })[0];
+      const newestEntry = unreadEntries.sort(Resolved.newestFirst)[0];
       selected.entry = newestEntry;
       selected.parent = objs.reduce((p, c) => c.xml.entries.indexOf(newestEntry) !== -1 ? c : p);
     }

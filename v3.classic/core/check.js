@@ -796,9 +796,7 @@ if (typeof importScripts !== 'undefined') {
         });
       }
       // keep recent ones
-      reportArray.sort((a, b) => {
-        return (new Date(b.modified)).getTime() - (new Date(a.modified)).getTime();
-      });
+      reportArray.sort(Resolved.newestFirst);
       reportArray.splice(prefs.maxReport, reportArray.length);
 
       let report = reportArray.map(e => prefs.notificationFormat
