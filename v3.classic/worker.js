@@ -41,7 +41,7 @@ const onClicked = link => {
             const newestEntry = unreadEntries.sort((p, c) => {
               const d1 = new Date(p.modified);
               const d2 = new Date(c.modified);
-              return d1 < d2;
+              return d2 - d1;
             })[0];
             if (newestEntry) {
               self.checkEmails.opened(newestEntry.link);
