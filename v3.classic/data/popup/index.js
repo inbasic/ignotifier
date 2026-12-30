@@ -653,7 +653,7 @@ whenFrameReady(() => chrome.storage.session.get({
       const newestEntry = unreadEntries.sort((p, c) => {
         const d1 = new Date(p.modified);
         const d2 = new Date(c.modified);
-        return d1 < d2;
+        return d2 - d1;
       })[0];
       selected.entry = newestEntry;
       selected.parent = objs.reduce((p, c) => c.xml.entries.indexOf(newestEntry) !== -1 ? c : p);
@@ -674,11 +674,11 @@ whenFrameReady(() => chrome.storage.session.get({
           return update();
         }
       }
+      selected = {
+        entry: objs[0].xml.entries[0],
+        parent: objs[0]
+      };
     }
-    selected = {
-      entry: objs[0].xml.entries[0],
-      parent: objs[0]
-    };
     update();
   }
 }));
