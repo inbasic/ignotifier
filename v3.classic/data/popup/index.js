@@ -72,6 +72,13 @@ const qs = function(q, m) {
   return qs.cache[q];
 };
 
+const setReadLabel = name => {
+  const label = locale.get(name);
+  const read = qs('read');
+  read.title = label;
+  read.querySelector('span').textContent = label;
+};
+
 // To prevent a race condition between the body iframe of index.html and this script, 
 // check whether the frame is ready first and only subscribe while it is still pending.
 const whenFrameReady = callback => {
@@ -342,9 +349,9 @@ chrome.storage.local.get({
   }
 });
 
-// The panel can only display an account that still has a listed entry
+// The panel can only display an included account that still has a listed entry
 const showObjs = list => {
-  objs = Resolved.apply(list, resolved).filter(o => o.xml.entries.length);
+  objs = Resolved.apply(list, resolved).filter(o => o.xml.entries.length && o.meta?.ignored !== true);
 
   if (objs.length) {
     update();
@@ -373,7 +380,7 @@ const action = (cmd, links = selected.entry.link, callback = () => {}) => {
   }, () => {
     callback();
     if (cmd === 'rd') {
-      qs('read').textContent = locale.get('popup_read');
+      setReadLabel('popup_read');
       qs('read').removeAttribute('disabled');
     }
     else {
@@ -422,7 +429,7 @@ new Listen('spam', 'click', () => {
   action('sp');
 });
 new Listen('read', 'click', () => {
-  qs('read').textContent = locale.get('popup_wait');
+  setReadLabel('popup_wait');
   qs('read').setAttribute('disabled', true);
   action('rd');
 });
@@ -639,9 +646,9 @@ whenFrameReady(() => chrome.storage.session.get({
   [Resolved.KEY]: []
 }, prefs => {
   resolved = prefs[Resolved.KEY];
-  // the panel can only display an account that still has a listed entry
+  // the panel can only display an included account that still has a listed entry
   objs = Resolved.apply(prefs['cached-objects'], resolved)
-    .filter(o => o.xml.entries.length);
+    .filter(o => o.xml.entries.length && o.meta?.ignored !== true);
 
   if (objs.length) {
     // Selected account
@@ -650,11 +657,7 @@ whenFrameReady(() => chrome.storage.session.get({
       .reduce((p, c) => p.concat(c), []);
     // selecting the correct account
     if (unreadEntries.length) {
-      const newestEntry = unreadEntries.sort((p, c) => {
-        const d1 = new Date(p.modified);
-        const d2 = new Date(c.modified);
-        return d1 < d2;
-      })[0];
+      const newestEntry = unreadEntries.sort(Resolved.newestFirst)[0];
       selected.entry = newestEntry;
       selected.parent = objs.reduce((p, c) => c.xml.entries.indexOf(newestEntry) !== -1 ? c : p);
     }
@@ -674,11 +677,11 @@ whenFrameReady(() => chrome.storage.session.get({
           return update();
         }
       }
+      selected = {
+        entry: objs[0].xml.entries[0],
+        parent: objs[0]
+      };
     }
-    selected = {
-      entry: objs[0].xml.entries[0],
-      parent: objs[0]
-    };
     update();
   }
 }));

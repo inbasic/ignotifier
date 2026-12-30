@@ -2,69 +2,108 @@
 'use strict';
 
 // https://github.com/inbasic/ignotifier/issues/620
+// resolves once the static menu has been rebuilt; dynamic items must wait for it
+let menus = Promise.resolve();
 const once = () => {
   if (once.done) {
     return;
   }
   once.done = true;
 
-  chrome.contextMenus.create({
-    id: 'root.ctx',
-    title: chrome.i18n.getMessage('label_14'),
-    contexts: ['action'],
-    enabled: false
-  }, () => chrome.runtime.lastError);
-  chrome.contextMenus.create({
-    id: 'ignored.ctx',
-    title: chrome.i18n.getMessage('label_15'),
-    contexts: ['action'],
-    enabled: false
-  }, () => chrome.runtime.lastError);
-  chrome.contextMenus.create({
-    title: chrome.i18n.getMessage('label_3'),
-    contexts: ['action'],
-    id: 'disable.ctx'
-  }, () => chrome.runtime.lastError);
-  for (const id of ['4', '5', '6', '7', '8', '9', '13']) {
+  // clear stale menu items first so items that moved to a different parent are recreated properly
+  menus = new Promise(resolve => chrome.contextMenus.removeAll(async () => {
+    // removeAll also drops the dynamic account items; reset the keys so they get recreated
+    await chrome.storage.session.set({
+      'accounts.keys': []
+    });
     chrome.contextMenus.create({
-      parentId: 'disable.ctx',
-      id: 'label_' + id,
-      title: chrome.i18n.getMessage('label_' + id),
+      id: 'root.ctx',
+      title: chrome.i18n.getMessage('label_14'),
+      contexts: ['action'],
+      enabled: false
+    }, () => chrome.runtime.lastError);
+    chrome.contextMenus.create({
+      id: 'configure.ctx',
+      title: chrome.i18n.getMessage('label_18'),
       contexts: ['action']
     }, () => chrome.runtime.lastError);
-  }
-  // reset silence menu on startup. The actual pref is false
-  chrome.storage.session.set({ // Firefox
-    silent: false
-  });
-  chrome.contextMenus.create({
-    title: chrome.i18n.getMessage('label_10'),
-    type: 'checkbox',
-    contexts: ['action'],
-    id: 'silent.ctx',
-    checked: false
-  }, () => {
-    if (chrome.runtime.lastError) {
-      chrome.contextMenus.update('silent.ctx', {
-        checked: true
+    chrome.contextMenus.create({
+      id: 'ignored.ctx',
+      title: chrome.i18n.getMessage('label_15'),
+      contexts: ['action'],
+      parentId: 'configure.ctx',
+      enabled: false
+    }, () => chrome.runtime.lastError);
+    chrome.contextMenus.create({
+      title: chrome.i18n.getMessage('label_17'),
+      contexts: ['action'],
+      id: 'notifications.ctx'
+    }, () => chrome.runtime.lastError);
+    chrome.contextMenus.create({
+      title: chrome.i18n.getMessage('label_3'),
+      contexts: ['action'],
+      id: 'disable.ctx',
+      parentId: 'notifications.ctx'
+    }, () => chrome.runtime.lastError);
+    for (const id of ['4', '5', '6', '7', '8', '9', '13']) {
+      chrome.contextMenus.create({
+        parentId: 'disable.ctx',
+        id: 'label_' + id,
+        title: chrome.i18n.getMessage('label_' + id),
+        contexts: ['action']
       }, () => chrome.runtime.lastError);
     }
-  });
-  chrome.contextMenus.create({
-    title: chrome.i18n.getMessage('label_11'),
-    contexts: ['action'],
-    id: 'label_11'
-  }, () => chrome.runtime.lastError);
-  chrome.contextMenus.create({
-    title: chrome.i18n.getMessage('label_1'),
-    contexts: ['action'],
-    id: 'label_1'
-  }, () => chrome.runtime.lastError);
-  // chrome.contextMenus.create({
-  //   title: chrome.i18n.getMessage('label_12'),
-  //   contexts: ['action'],
-  //   id: 'label_12'
-  // }, () => chrome.runtime.lastError);
+    // reset silence menu on startup. The actual pref is false
+    chrome.storage.session.set({ // Firefox
+      silent: false
+    });
+    chrome.contextMenus.create({
+      title: chrome.i18n.getMessage('label_10'),
+      type: 'checkbox',
+      contexts: ['action'],
+      id: 'silent.ctx',
+      parentId: 'notifications.ctx',
+      checked: false
+    }, () => {
+      // display the actual state whether the item was just created (fresh install,
+      // extension update, browsers that clear menus on restart) or the create call
+      // failed because the menu persisted from the previous session
+      chrome.storage.session.get({
+        silent: false
+      }, prefs => chrome.contextMenus.update('silent.ctx', {
+        checked: prefs.silent !== true
+      }, () => chrome.runtime.lastError));
+    });
+    chrome.contextMenus.create({
+      title: chrome.i18n.getMessage('label_16'),
+      type: 'checkbox',
+      contexts: ['action'],
+      id: 'resetBadge.ctx',
+      parentId: 'configure.ctx',
+      checked: false
+    }, () => chrome.runtime.lastError);
+    chrome.storage.local.get({
+      'resetBadge': false
+    }, prefs => chrome.contextMenus.update('resetBadge.ctx', {
+      checked: prefs.resetBadge === true
+    }, () => chrome.runtime.lastError));
+    chrome.contextMenus.create({
+      title: chrome.i18n.getMessage('label_1'),
+      contexts: ['action'],
+      id: 'label_1'
+    }, () => chrome.runtime.lastError);
+    chrome.contextMenus.create({
+      title: chrome.i18n.getMessage('label_11'),
+      contexts: ['action'],
+      id: 'label_11'
+    }, () => chrome.runtime.lastError);
+    // chrome.contextMenus.create({
+    //   title: chrome.i18n.getMessage('label_12'),
+    //   contexts: ['action'],
+    //   id: 'label_12'
+    // }, () => chrome.runtime.lastError);
+    resolve();
+  }));
 };
 chrome.runtime.onInstalled.addListener(once);
 chrome.runtime.onStartup.addListener(once);
@@ -72,6 +111,7 @@ chrome.runtime.onStartup.addListener(once);
 /* public methods */
 self.context = {};
 self.context.accounts = async reason => {
+  await menus;
   const accounts = new Map();
   const emails = new Set();
   for (const o of await checkEmails.getCached()) {
@@ -154,6 +194,11 @@ self.context.accounts = async reason => {
         checked: !ps.silent.newValue
       });
     }
+    if (ps.resetBadge) {
+      chrome.contextMenus.update('resetBadge.ctx', {
+        checked: ps.resetBadge.newValue === true
+      }, () => chrome.runtime.lastError);
+    }
   });
 
   chrome.contextMenus.onClicked.addListener(info => {
@@ -214,6 +259,11 @@ self.context.accounts = async reason => {
         });
       }
     }
+    else if (method === 'resetBadge.ctx') {
+      chrome.storage.local.set({
+        resetBadge: info.checked === true
+      });
+    }
     else if (method === 'label_1') {
       repeater.reset('user.request');
     }
@@ -225,9 +275,11 @@ self.context.accounts = async reason => {
 
 // ignored list
 {
-  const update = () => chrome.storage.local.get({
-    accounts: {}
-  }).then(prefs => {
+  const update = async () => {
+    await menus;
+    const prefs = await chrome.storage.local.get({
+      accounts: {}
+    });
     const entries = Object.entries(prefs.accounts);
 
     for (const [title, o] of entries) {
@@ -243,7 +295,7 @@ self.context.accounts = async reason => {
     chrome.contextMenus.update('ignored.ctx', {
       enabled: entries.length > 0
     });
-  });
+  };
   chrome.storage.onChanged.addListener(ps => {
     if ('accounts' in ps) {
       ps.accounts.newValue = ps.accounts.newValue || {};

@@ -10,6 +10,7 @@ if (typeof importScripts !== 'undefined') {
   self.importScripts('/core/check.js');
   self.importScripts('/core/repeater.js');
   self.importScripts('/core/watch.js');
+  self.importScripts('/core/inbox.js');
 }
 
 const toast = (message = 'Unknown Error') => chrome.notifications.create({
@@ -30,17 +31,18 @@ const onClicked = link => {
   }, async prefs => {
     if (prefs.smartOpen) {
       try {
-        const objs = await checkEmails.getCached();
+        // accounts unchecked under "Included Accounts" are not opened from the toolbar
+        // also drop resolved entries and accounts left without a listed entry
+        const objs = Resolved.apply(
+          await checkEmails.getCached(),
+          await Resolved.read()
+        ).filter(o => o.meta?.ignored !== true && o.xml?.entries?.length);
         if (objs && objs.length) {
           // Selected account
           const unreadEntries = [].concat([], ...objs.map(obj => obj.xml.entries));
           // selecting the correct account
           if (unreadEntries.length) {
-            const newestEntry = unreadEntries.sort((p, c) => {
-              const d1 = new Date(p.modified);
-              const d2 = new Date(c.modified);
-              return d1 < d2;
-            })[0];
+            const newestEntry = unreadEntries.sort(Resolved.newestFirst)[0];
             if (newestEntry) {
               self.checkEmails.opened(newestEntry.link);
               return self.openLink(newestEntry.link);
@@ -62,6 +64,16 @@ const onClicked = link => {
 
 // user interactions
 chrome.action.onClicked.addListener(() => onClicked());
+chrome.commands.onCommand.addListener(command => {
+  if (command === 'refresh') {
+    repeater.reset('user.request');
+  }
+  else if (command === 'compose') {
+    chrome.storage.local.get({
+      compose: 'https://mail.google.com/mail/?ui=2&view=cm'
+    }, prefs => self.openLink(prefs.compose));
+  }
+});
 
 // messaging
 chrome.runtime.onMessage.addListener((request, sender, response) => {
@@ -157,7 +169,9 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
     sound.stop();
   }
   else if (method === 'get-at') {
-    chrome.cookies.get({name: 'GMAIL_AT', url: 'https://mail.google.com/mail/u/' + request.n}, o => {
+    // the cookie lives on "/mail/u/N/" (and "/mail/u/N/s/"); without the trailing
+    // slash the path does not match and the lookup comes back empty
+    chrome.cookies.get({name: 'GMAIL_AT', url: 'https://mail.google.com/mail/u/' + request.n + '/'}, o => {
       response(o?.value);
     });
     return true;

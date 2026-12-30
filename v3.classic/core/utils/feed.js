@@ -4,6 +4,27 @@ if (typeof importScripts !== 'undefined') {
   self.importScripts('/core/utils/sax.js');
 }
 
+// derive the label from the requested feed URL when the tagline is localized
+const labelFromURL = href => {
+  try {
+    const {hostname, pathname} = new URL(href);
+    if (hostname !== 'mail.google.com') {
+      return '';
+    }
+    const match = pathname.match(/\/feed\/atom\/(.+?)\/?$/);
+    if (match && match[1]) {
+      const label = decodeURIComponent(match[1]);
+      if (label && label.toLowerCase() !== 'inbox') {
+        return label;
+      }
+    }
+  }
+  catch (e) {
+    // ignore malformed URLs or percent-encoding
+  }
+  return '';
+};
+
 const convert = code => {
   return new Promise((resolve, reject) => {
     let tree;
@@ -114,6 +135,7 @@ class Feed {
       }
       //
       const tree = await convert(content);
+      const requestedLabel = labelFromURL(this.href);
 
       const xml = {
         get fullcount() {
@@ -159,12 +181,12 @@ class Feed {
           for (const node of tree.children) {
             if (node.name === 'TAGLINE') {
               const match = node.text.match(/'(.*)' label/);
-              if (match && match.length == 2) {
+              if (match && match.length == 2 && match[1]) {
                 return match[1];
               }
             }
           }
-          return '';
+          return requestedLabel;
         },
         get link() {
           let temp = this.rootLink;
@@ -240,24 +262,25 @@ class Feed {
           });
         }
       };
-      const key = 'ids.account.' + xml.title;
+      // the Inbox and the label feeds of an account need their own list of
+      // known ids; otherwise each feed overwrites the ids of the other one
+      const key = 'ids.account.' + xml.title + (xml.label ? '/' + xml.label : '');
       return new Promise(resolve => {
         chrome.storage.local.get({
           [key]: [],
           'threatAsNew': 10 // minutes
         }, prefs => {
+          const entries = xml.entries;
+          const knownIDs = new Set(prefs[key]);
+          const ids = [...new Set(entries.map(({id}) => id))];
           const newIDs = [];
-          const oldIDs = [];
           const now = Date.now();
-          for (const {id, modified} of xml.entries) {
+          for (const {id, modified} of entries) {
             const age = (now - (new Date(modified)).getTime());
             if (age > 1000 * 60 * prefs.threatAsNew) {
-              oldIDs.push(id);
+              continue;
             }
-            else if (prefs[key].includes(id)) {
-              oldIDs.push(id);
-            }
-            else {
+            if (!knownIDs.has(id)) {
               newIDs.push(id);
             }
           }
@@ -267,14 +290,11 @@ class Feed {
             notAuthorized: xml.authorized === false,
             xml,
             newIDs,
-            // we postpone the save of new ids to make sure the request is not being aborted
+            // we postpone the save of known ids to make sure the request is not being aborted
             commit() {
-              if (newIDs.length) {
+              if (ids.length !== knownIDs.size || ids.some(id => !knownIDs.has(id))) {
                 chrome.storage.local.set({
-                  [key]: [
-                    ...oldIDs,
-                    ...newIDs
-                  ]
+                  [key]: ids
                 });
               }
             }

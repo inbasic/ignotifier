@@ -60,6 +60,13 @@ const qs = function(q, m) {
   return qs.cache[q];
 };
 
+const setReadLabel = name => {
+  const label = locale.get(name);
+  const read = qs('read');
+  read.title = label;
+  read.querySelector('span').textContent = label;
+};
+
 const html = (() => {
   // List of all used elements
   const li = document.createElement('li');
@@ -314,7 +321,7 @@ const action = (cmd, links = selected.entry.link, callback = () => {}) => {
   }, () => {
     callback();
     if (cmd === 'rd') {
-      qs('read').textContent = locale.get('popup_read');
+      setReadLabel('popup_read');
       qs('read').removeAttribute('disabled');
     }
     else {
@@ -363,7 +370,7 @@ new Listen('spam', 'click', () => {
   action('sp');
 });
 new Listen('read', 'click', () => {
-  qs('read').textContent = locale.get('popup_wait');
+  setReadLabel('popup_wait');
   qs('read').setAttribute('disabled', true);
   action('rd');
 });

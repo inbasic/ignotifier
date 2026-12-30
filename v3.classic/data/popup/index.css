@@ -249,8 +249,18 @@ footer div[name="refresh"] {
   background-image: url('icons/refresh.png');
 }
 footer div[name="read"] {
-  width: 90px;
+  min-width: 90px;
+  max-width: 160px;
+  width: auto;
+  flex: 0 1 auto;
+  overflow: hidden;
   background-image: none;
+}
+footer div[name="read"] > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 footer div[name="read-all"] {
   background-image: url('icons/check_all.png');
@@ -339,4 +349,15 @@ body[mode="expanded"] #expand {
   padding: 5px 10px;
   z-index: 98;
   white-space: nowrap;
+}
+
+/* Anchor the rightmost tooltip to the popup edge so long translations are not clipped */
+footer div[name="read-all"].tooltip:hover::before {
+  left: auto;
+  right: 11px;
+}
+footer div[name="read-all"].tooltip:hover::after {
+  left: auto;
+  right: 0;
+  transform: none;
 }

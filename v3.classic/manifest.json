@@ -2,7 +2,7 @@
   "name": "Notifier for Gmail™",
   "description": "__MSG_description__",
   "author": "InBasic",
-  "version": "1.2.5",
+  "version": "1.2.8",
   "manifest_version": 3,
   "default_locale": "en",
   "permissions": [
@@ -27,6 +27,14 @@
       "32": "/data/icons/blue/32.png"
     }
   },
+  "commands": {
+    "refresh": {
+      "description": "__MSG_label_1__"
+    },
+    "compose": {
+      "description": "__MSG_label_11__"
+    }
+  },
   "background": {
     "service_worker": "worker.js",
     "scripts": [
@@ -43,6 +51,7 @@
       "/core/check.js",
       "/core/repeater.js",
       "/core/watch.js",
+      "/core/inbox.js",
       "/worker.js"
     ]
   },
