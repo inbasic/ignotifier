@@ -29,7 +29,8 @@ Resolved.newestFirst = (a, b) => {
   const tb = Resolved.time(b.modified);
   const va = Number.isNaN(ta) ? -Infinity : ta;
   const vb = Number.isNaN(tb) ? -Infinity : tb;
-  return vb - va;
+  // -Infinity minus -Infinity is NaN; two entries without a clock compare equal
+  return va === vb ? 0 : vb - va;
 };
 Resolved.write = list => {
   list = list.slice(-Resolved.LIMIT);
