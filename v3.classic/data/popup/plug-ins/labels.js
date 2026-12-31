@@ -8,7 +8,6 @@
   let root;
   let query;
   let inprogress = '';
-  let inprogressRoot = '';
 
   const star = url => {
     const id = gmail.get.id(url);
@@ -44,45 +43,54 @@
     }
   };
 
-  const update = (q = query, callback = () => {}) => chrome.runtime.sendMessage({
-    method: 'gmail.search',
-    url: selected.parent.xml.rootLink,
-    query: q
-  }, r => {
-    if (!r || r instanceof Error) {
-      console.error(r);
-      // a failed lookup must not block the lookup of the next account
-      inprogress = '';
-    }
-    else {
-      response = r;
-      query = q;
-      root = selected.parent.xml.rootLink;
-      callback();
-    }
-  });
+  const update = (q = query, callback = () => {}) => {
+    // the user may select another account before the response
+    const {rootLink} = selected.parent.xml;
+
+    chrome.runtime.sendMessage({
+      method: 'gmail.search',
+      url: rootLink,
+      query: q
+    }, r => {
+      if (!r || r instanceof Error) {
+        console.error(r);
+      }
+      else {
+        response = r;
+        query = q;
+        root = rootLink;
+      }
+      callback(r);
+    });
+  };
 
   const fetch = (url = selected.entry.link) => {
+    const {rootLink, label} = selected.parent.xml;
+
     document.body.dataset.labels = false;
     document.body.dataset.star = 'hide';
 
-    const q = 'in:' + (selected.parent.xml.label || 'inbox') + ' is:unread';
-    if (q === query && root === selected.parent.xml.rootLink && response) {
+    const q = 'in:' + (label || 'inbox') + ' is:unread';
+    if (q === query && root === rootLink && response) {
       star(url);
       labels(url);
     }
     else {
-      if (inprogress === q && inprogressRoot === root) {
+      const id = rootLink + ' ' + q;
+      if (inprogress === id) {
         console.info('update is rejected; duplicated');
       }
       else {
-        inprogress = q;
-        inprogressRoot = root;
-        update(q, () => {
-          inprogress = '';
-          inprogressRoot = '';
-          star(url);
-          labels(url);
+        inprogress = id;
+        update(q, r => {
+          // a failed lookup must not block the next one
+          if (inprogress === id) {
+            inprogress = '';
+          }
+          // display the result for the email that is selected now
+          if (r) {
+            fetch();
+          }
         });
       }
     }
