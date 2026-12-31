@@ -534,7 +534,7 @@
     "message": "Gmail™ star button (experimental)"
   },
   "options_plugins_2": {
-    "message": "Displays the star button in the toolbar panel (\"Show full content\" mode only). \nWorks only after you allow Gmail's Basic HTML mode for the account at: \nhttps://mail.google.com/mail/u/[account number - 1]/spreauth"
+    "message": "Displays the star button in the toolbar panel (\"Show full content\" mode only)."
   },
   "options_styling": {
     "message": "Styling"
@@ -598,6 +598,9 @@
   },
   "popup_read_all": {
     "message": "Mark all as read"
+  },
+  "popup_star_permission": {
+    "message": "Gmail's Basic HTML access is off for this account, so starring is unavailable. Click for details."
   },
   "popup_toggle_dark": {
     "message": "Toggle dark theme on and off"

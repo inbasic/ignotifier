@@ -161,6 +161,9 @@ body[data-star=true] #content div[name="title"] #star {
 body[data-star=false] #content div[name="title"] #star {
   background-image: url('plug-ins/no-star.svg');
 }
+body[data-star=permission] #content div[name="title"] #star {
+  background-image: url('plug-ins/star-permission.svg');
+}
 #content div[name=labels] {
   padding: 0 5px;
 }

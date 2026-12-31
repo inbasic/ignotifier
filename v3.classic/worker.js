@@ -154,9 +154,15 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
         console.error('Empty response from offscreen');
       }
       else if (r.message) {
-        // missing basic HTML access is reported when the user runs an action (gmail.action)
-        // reporting it here would cause interruption when the preview panel is displayed
-        response();
+        // do we have access to the basic HTML view?
+        // opening the link here would interrupt the user when the preview panel is displayed;
+        // the panel offers it on the star button instead (gmail.permission)
+        if (r.details && r.details.links && r.details.links.length) {
+          response({permission: r.details.links[0]});
+        }
+        else {
+          response();
+        }
         console.error(r);
       }
       else {
@@ -164,6 +170,10 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
       }
     });
     return true;
+  }
+  else if (method === 'gmail.permission') {
+    self.openLink(request.url);
+    toast(chrome.i18n.getMessage('msg_6'));
   }
   else if (method === 'stop-sound') {
     sound.stop();

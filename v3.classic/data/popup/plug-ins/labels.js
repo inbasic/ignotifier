@@ -1,4 +1,4 @@
-/* global api, gmail, action, selected */
+/* global api, gmail, action, selected, locale */
 'use strict';
 
 {
@@ -8,6 +8,8 @@
   let root;
   let query;
   let inprogress = '';
+  // accounts without access to the basic HTML view -> the link to allow it
+  const denied = new Map();
 
   const star = url => {
     const id = gmail.get.id(url);
@@ -52,7 +54,10 @@
       url: rootLink,
       query: q
     }, r => {
-      if (!r || r instanceof Error) {
+      if (r && r.permission) {
+        denied.set(rootLink, r.permission);
+      }
+      else if (!r || r instanceof Error) {
         console.error(r);
       }
       else {
@@ -69,9 +74,14 @@
 
     document.body.dataset.labels = false;
     document.body.dataset.star = 'hide';
+    document.getElementById('star').title = '';
 
     const q = 'in:' + (label || 'inbox') + ' is:unread';
-    if (q === query && root === rootLink && response) {
+    if (denied.has(rootLink)) {
+      document.body.dataset.star = 'permission';
+      document.getElementById('star').title = locale.get('popup_star_permission');
+    }
+    else if (q === query && root === rootLink && response) {
       star(url);
       labels(url);
     }
@@ -99,6 +109,13 @@
   api.on('update-full-content', fetch);
 
   document.getElementById('star').addEventListener('click', () => {
+    if (document.body.dataset.star === 'permission') {
+      chrome.runtime.sendMessage({
+        method: 'gmail.permission',
+        url: denied.get(selected.parent.xml.rootLink)
+      });
+      return;
+    }
     const cmd = document.body.dataset.star === 'true' ? 'xst' : 'st';
     action(cmd, selected.entry.link, update);
     document.body.dataset.star = cmd === 'xst' ? 'false' : 'true';
