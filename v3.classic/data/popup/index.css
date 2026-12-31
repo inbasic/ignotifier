@@ -164,6 +164,9 @@ body[data-star=false] #content div[name="title"] #star {
 body[data-star=permission] #content div[name="title"] #star {
   background-image: url('plug-ins/star-permission.svg');
 }
+html.dark body[data-star=permission] #content div[name="title"] #star {
+  filter: invert(100%); /* keep the badge red */
+}
 #content div[name=labels] {
   padding: 0 5px;
 }
